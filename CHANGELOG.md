@@ -1,5 +1,89 @@
 # Changelog
 
+## [0.67.5-evolv.7.1] - 2026-12-11 — the `evolv.6.x` line rejoins `main`; one tag convention
+
+- `evolv.6.1`–`evolv.6.4` (OIE-2314 item 75, `--ignore-unreadable-view-definitions`) were cut from
+  `evolv.6` on a side branch, not from `main`, so from 2026-10-09 the fork again had two release lines:
+  a `6.x` pin lacked `evolv.7`'s function `depends_on`, and an `evolv.7` pin lacked the view flag. This
+  release merges `evolv.6.4` into `main` and carries both. No code conflicts; only this CHANGELOG.
+- The flag is off by default, so for a caller that does not pass it this release behaves exactly as
+  `evolv.7`. That is why it is a minor bump.
+- **New tag convention**, see the README: `0.67.5-evolv.MAJOR.MINOR`, every tag cut from `main`. The
+  older one-number tags (`evolv.1`–`evolv.7`) read as `N.0`, and `oie.*` and `evolv.6.x` stay in place
+  so existing pins keep resolving.
+
+## [0.67.5-evolv.6.4] - 2026-10-09 — accept errno 3001 (insufficient privileges) alongside 2003 in the describe probe
+
+- `evolv.6.3`'s fix (read `self.engine.settings`, not `self.settings`) let the
+  flag run for real for the first time. Against the live `OBSERVABILITY.V_SIGNAL_GOLD_READING`
+  (SECURE) object the flag now works (run 37944740290), but
+  `V_SIGNAL_SENSITIVITY_GOLD_COMPARISON` (non-secure, `OIE_CI_MIGRATION` holds
+  `REFERENCES` only, no `SELECT`) still REPLACEd. Text matches config byte for byte
+  (confirmed live via `SHOW VIEWS` as a role that can read it), so the describe
+  probe is raising something other than 2003.
+- `ViewResolver.compare_object` now also accepts errno 3001 ("SQL access control
+  error: Insufficient privileges to operate on X") as the same "cannot reach this
+  object, not a broken view" class as 2003 -- the same pair this repo's own
+  `src/oie/retrieval/errors.py` `_UNREACHABLE_ERRNOS` already treats as equivalent,
+  verified live against this account 2026-08-14. 2003 is Snowflake's one error for
+  "does not exist" and "this role cannot see it at all"; 3001 is what Snowflake
+  raises when the object IS visible (e.g. via a REFERENCES grant) but the specific
+  operation needs a privilege the role does not hold -- exactly the REFERENCES-only
+  shape this flag exists for. Neither is a compilation error against the view body
+  (e.g. 904 "invalid identifier" is not accepted).
+- Also logs the describe errno at INFO (not just DEBUG) whenever the flag is on, so
+  a real `snowddl-singledb plan` dispatch shows which errno fired without a
+  separate log-level change.
+- `snowddl/resolver/view.py`. `test_oie_view_references_only_visibility.py` adds
+  3001-under-the-flag coverage (NOCHANGE, ALTER-on-comment-change) alongside the
+  existing 2003 cases, and a control proving 904 still REPLACEs.
+
+## [0.67.5-evolv.6.3] - 2026-10-09 — ViewResolver reads engine.settings, not a nonexistent resolver attribute
+
+- `evolv.6.1`/`.6.2`'s two new branches read `self.settings`, but
+  `AbstractResolver.__init__` only ever sets `self.engine` -- no resolver has a
+  `settings` attribute of its own. Every real dispatch of a REFERENCES-only plan
+  raised `AttributeError: 'ViewResolver' object has no attribute 'settings'` (137
+  views, run 37943536586) -- the flag never ran once outside a unit test.
+  `test_oie_view_references_only_visibility.py`'s own `_resolver()` helper set
+  `resolver.settings` directly on the stub, a path real code never takes, so its
+  11 tests passed while the real dispatch failed.
+- Fixed both reads to `self.engine.settings`, matching every other resolver
+  (`abc_resolver.py`, `table.py`, `stage.py`, ...). Rewrote the test stub to carry
+  `settings` on the engine instead of the resolver.
+- `snowddl/resolver/view.py`, `test_oie_view_references_only_visibility.py`.
+
+## [0.67.5-evolv.6.1] / [0.67.5-evolv.6.2] - 2026-10-09 — a REFERENCES-only role no longer force-REPLACEs a view it cannot SELECT (OIE-2314 item 75)
+
+- _Header corrected 2026-12-11: this entry was written as `evolv.8`, but shipped as `evolv.6.1`; `evolv.6.2` registered the
+  same flag on `snowddl-singledb` too. No `evolv.8` tag was ever cut._
+
+- **New opt-in flag `--ignore-unreadable-view-definitions`.** `ViewResolver.compare_object`
+  had two ways to read "REPLACE" off a role holding REFERENCES but not SELECT, neither of
+  which is drift:
+  - A **SECURE** view's `text` comes back `""` from `SHOW VIEWS` for any role that does not
+    own it, regardless of privilege, so the text-equality check always fails.
+  - A non-secure view's `text` matches config byte for byte, but the `describe_meta("SELECT *
+    FROM ...")` liveness probe raises errno 2003 ("does not exist or not authorized") for a
+    role without SELECT -- the identical errno a genuinely broken underlying object raises.
+- Off by default: byte-identical to `evolv.6` for a role that holds SELECT everywhere it
+  plans. Neither new branch is reachable for it, because `text` is never empty and the
+  probe never raises 2003 on an unchanged view.
+- On, under the flag: a SECURE view whose text is withheld is treated as present with an
+  unknown body (NOCHANGE, or ALTER for a comment-only difference, never REPLACE); a
+  non-secure view that matches text but fails the SELECT-only probe with errno 2003 is
+  treated the same way. Any other errno still REPLACEs, same as upstream -- the flag only
+  closes the specific "cannot tell privilege from drift" case.
+- Measured on OIE: Layer-1 CI conformance plans as `OIE_CI_MIGRATION`, which holds
+  REFERENCES and not SELECT on `OBSERVABILITY.V_SIGNAL_GOLD_READING` (SECURE) and
+  `V_SIGNAL_SENSITIVITY_GOLD_COMPARISON` by a standing SC ruling (D-291/D-293) -- both
+  objects match prod byte for byte, and Layer-1 reported `Suggested 4` on every push to
+  `main` since 2026-10-08 while the full-access Layer-2 plan was green on the same commit.
+- `snowddl/resolver/view.py`, `snowddl/app/base.py` (new CLI flag), `snowddl/settings.py`
+  (new `ignore_unreadable_view_definitions` field). `test_oie_view_references_only_visibility.py`
+  pins both branches, the flag-off fallback to upstream behaviour, a non-2003 errno still
+  REPLACEing, and a role with SELECT still catching real drift.
+
 ## [0.67.5-evolv.7] - 2026-10-05 — a function declares `depends_on` on the views it reads
 
 - **A function whose body reads a view is created after that view.** A SQL UDF resolves the

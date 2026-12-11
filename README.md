@@ -11,16 +11,27 @@
 `evolvconsulting/snowddl` is evolv Consulting's fork of upstream SnowDDL. It carries patches on top
 of upstream `0.67.5` and is consumed by pinning a tag, never a branch.
 
-**Tag scheme.** Releases are tagged `0.67.5-evolv.N`. This supersedes the earlier `0.67.5-oie.N`
-scheme. The old tags are left in place so existing pins keep resolving; move to `evolv.N` at your
-next bump. The rename is cosmetic: the fork is shared across projects, and the old name implied it
-belonged to one of them.
+**Tag scheme.** Releases are tagged `0.67.5-evolv.MAJOR.MINOR`, for example `0.67.5-evolv.7.1`.
+`0.67.5` is the upstream SnowDDL release this fork is based on.
 
-`oie.13` and `oie.14` were later cut from `oie.12` on a side branch, not from `main`. From
-2026-09-27 to `evolv.6` the fork therefore had two release lines, each missing the other's fixes.
-`0.67.5-evolv.6` merged them, and carries everything in both. The `oie.*` series is closed at
-`oie.14`; cut every new release from `main` as `evolv.N`. When bumping from any `oie.*` tag, read
-the `is_unmanaged` section below first: it changes what `is_sandbox` alone does.
+- **MAJOR** goes up when a consumer may have to change something to take the release: a raised
+  Python floor, a dependency major version, or a behavior change on default settings (such as
+  ADR-005, which changed what `is_sandbox` alone does). MINOR resets to 0.
+- **MINOR** goes up for everything else: fixes, and features that are off unless you opt in.
+- **Every tag is cut from `main`.** Merge first, then tag. A fix for a consumer pinned on an older
+  tag goes into `main` and ships as the next release; it does not get a tag of its own off the old one.
+
+History. Older tags are left in place so existing pins keep resolving, but none of these series
+gets new tags:
+
+- `0.67.5-oie.1`–`oie.14`: the first naming. `oie.13`/`oie.14` were cut from `oie.12` on a side
+  branch; `evolv.6` merged them back.
+- `0.67.5-evolv.1`–`evolv.7`: one number per release. Read `evolv.N` as `N.0`.
+- `0.67.5-evolv.6.1`–`evolv.6.4`: cut from `evolv.6` on a side branch, not from `main`, so they lack
+  `evolv.7`. `evolv.7.1` merged them back and carries everything in both.
+
+When moving off any `oie.*` tag, read the `is_unmanaged` section below first: it changes what
+`is_sandbox` alone does.
 
 **CI.** `fork_tests.yml` runs this fork's own regression tests on every push and pull request. They
 are pure-unit and need no credentials. Upstream's `Pytest` and `Getting Started` workflows require a
