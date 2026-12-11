@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.67.5-evolv.8.0] - 2026-12-11 — Python 3.11–3.15, connector 5.x
+
+- **Python floor raised from 3.9 to 3.11.** 3.9 and 3.10 are end of life (3.10 on 2026-10-01), and
+  `snowflake-connector-python` 5.x requires 3.11. Classifiers now list 3.11–3.15.
+- **`snowflake-connector-python` `~=4.0` → `~=5.1`**, including the `sso-caching` extra. SnowDDL passes
+  none of the connect arguments 5.0 removed or renamed. The floor is 5.1, not 5.0: 5.0.0 sent
+  `CLIENT_SESSION_KEEP_ALIVE=false` whenever the argument was omitted, overriding the account or user
+  setting; 5.1 restored the 4.x behaviour of leaving it to that setting.
+- Floors raised to current releases: `jsonschema~=4.26`, `pydantic~=2.14`. `pyyaml~=6.0` already
+  admits 6.0.4. Build backend `setuptools>=77`, the first release that accepts the SPDX `license`
+  expression this `pyproject.toml` already uses.
+- Ruff settings moved under `[tool.ruff.lint]`; the top-level `ignore` / `per-file-ignores` keys are
+  deprecated in current ruff.
+- CI: `fork_tests.yml` runs on Python 3.11 and 3.15 on Linux, plus 3.15 on Windows, because the connector
+  ships a native module per platform and Python version. The Windows job enables git `core.longpaths`
+  first: upstream's `test/_config` holds file names past Windows' 260-character limit. The upstream workflows move 3.10 → 3.11 and
+  3.14 → 3.15. All workflows use `actions/checkout@v7` and `actions/setup-python@v7`.
+- **For downstream pins:** a project still on Python 3.9 or 3.10 cannot install this release. That is why
+  it is a MAJOR bump under the tag convention: from `evolv.7.1`, the only change is this one.
+
 ## [0.67.5-evolv.7.1] - 2026-12-11 — the `evolv.6.x` line rejoins `main`; one tag convention
 
 - `evolv.6.1`–`evolv.6.4` (OIE-2314 item 75, `--ignore-unreadable-view-definitions`) were cut from
