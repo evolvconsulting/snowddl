@@ -374,3 +374,87 @@ def test_singledb_moves_function_depends_on_to_the_target_database():
 
     assert str(converted.full_name) == "MDM_SCRATCH.SCH.F_BAND(VARCHAR)"
     assert [str(d) for d in converted.depends_on] == ["MDM_SCRATCH.SCH.V_RISK"]
+
+
+# --- Upstream 0.68: depends_on may also name another function -------------------
+#
+# Upstream added FUNCTION depends_on for function -> function ordering (one SQL UDF
+# calling another); evolv.7 added it for function -> view. Same key, so after the 0.76
+# merge a name may be either. A function stays in FunctionResolver only when every
+# dependency, transitively, is a function that also stays there; anything reaching a view
+# is deferred to ViewDependentFunctionResolver.
+
+
+def _fn_ident(name, database="DB"):
+    return SchemaObjectIdentWithArgs("", database, "SCH", name, data_types=[BaseDataType.VARCHAR])
+
+
+def _function_on(name, *deps):
+    """A function whose depends_on mixes view names (str) and function idents."""
+    bp = _function(name)
+    bp.depends_on = {d if not isinstance(d, str) else SchemaObjectIdent("", "DB", "SCH", d) for d in deps}
+    return bp
+
+
+def test_validator_accepts_a_declared_function():
+    assert _validate(_function("F_BASE"), _function_on("F_TOP", _fn_ident("F_BASE"))) == {}
+
+
+def test_validator_refuses_a_function_missing_from_config():
+    errors = _validate(_function_on("F_TOP", _fn_ident("F_MISSING")))
+
+    assert list(errors) == ["DB.SCH.F_TOP(VARCHAR)"]
+    assert "F_MISSING" in str(errors["DB.SCH.F_TOP(VARCHAR)"])
+
+
+def test_function_on_function_is_ordered_inside_function_resolver():
+    # Upstream's fn012 shape: no view anywhere, so both stay early, in dependency order.
+    base, top = _function("F_BASE"), _function_on("F_TOP", _fn_ident("F_BASE"))
+    resolver = _resolver(FunctionResolver, base, top)
+
+    assert resolver._split_blueprints_into_batches() == [["DB.SCH.F_BASE(VARCHAR)"], ["DB.SCH.F_TOP(VARCHAR)"]]
+    assert list(_resolver(ViewDependentFunctionResolver, base, top).blueprints) == []
+
+
+def test_a_function_calling_a_view_dependent_function_is_deferred_too():
+    # F_TOP depends on no view itself, but F_MID does, so F_TOP cannot be created early.
+    mid = _function_on("F_MID", "V_RISK")
+    top = _function_on("F_TOP", _fn_ident("F_MID"))
+    plain = _function("F_PLAIN")
+
+    early = _resolver(FunctionResolver, _view("V_RISK"), plain, mid, top)
+    late = _resolver(ViewDependentFunctionResolver, _view("V_RISK"), plain, mid, top)
+
+    assert early._split_blueprints_into_batches() == [["DB.SCH.F_PLAIN(VARCHAR)"]]
+    assert sorted(late.blueprints) == ["DB.SCH.F_MID(VARCHAR)", "DB.SCH.F_TOP(VARCHAR)"]
+    assert late._split_blueprints_into_batches() == [["DB.SCH.F_MID(VARCHAR)"], ["DB.SCH.F_TOP(VARCHAR)"]]
+
+
+def test_a_deferred_function_may_call_an_early_one():
+    # The early function is already created when the deferred pass runs: no wait needed.
+    base = _function("F_BASE")
+    band = _function_on("F_BAND", "V_RISK", _fn_ident("F_BASE"))
+    late = _resolver(ViewDependentFunctionResolver, _view("V_RISK"), base, band)
+
+    assert late._split_blueprints_into_batches() == [["DB.SCH.F_BAND(VARCHAR)"]]
+
+
+def test_mixed_dependencies_run_in_the_right_order_end_to_end():
+    log = _run(
+        [
+            _view("V_RISK"),
+            _function("F_BASE"),
+            _function_on("F_TOP", _fn_ident("F_BASE")),
+            _function_on("F_BAND", "V_RISK"),
+            _function_on("F_OVER_BAND", _fn_ident("F_BAND")),
+        ]
+    )
+    creates = [entry[2] for entry in log if entry[1] == "CREATE"]
+
+    assert creates == [
+        "DB.SCH.F_BASE(VARCHAR)",
+        "DB.SCH.F_TOP(VARCHAR)",
+        "DB.SCH.V_RISK",
+        "DB.SCH.F_BAND(VARCHAR)",
+        "DB.SCH.F_OVER_BAND(VARCHAR)",
+    ]

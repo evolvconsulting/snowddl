@@ -59,6 +59,12 @@ class ObjectType(Enum):
         "blueprint_cls": "TableBlueprint",
     }
 
+    CORTEX_AGENT = {
+        "singular": "AGENT",
+        "plural": "AGENTS",
+        "is_future_grant_supported": True,
+    }
+
     CORTEX_SEARCH_SERVICE = {
         "singular": "CORTEX SEARCH SERVICE",
         "plural": "CORTEX SEARCH SERVICES",
@@ -124,6 +130,13 @@ class ObjectType(Enum):
         "blueprint_cls": "ExternalTableBlueprint",
     }
 
+    # Technical object type, used for GRANTs only
+    # There is no blueprint
+    EXTERNAL_VOLUME = {
+        "singular": "VOLUME",
+        "plural": "VOLUMES",
+    }
+
     FILE_FORMAT = {
         "singular": "FILE FORMAT",
         "plural": "FILE FORMATS",
@@ -143,6 +156,7 @@ class ObjectType(Enum):
         "singular": "HYBRID TABLE",
         "plural": "HYBRID TABLES",
         "singular_for_ref": "TABLE",
+        "singular_for_grant": "TABLE",
         "is_future_grant_supported": True,
         "blueprint_cls": "HybridTableBlueprint",
     }
@@ -180,6 +194,12 @@ class ObjectType(Enum):
         "singular_for_ref": "VIEW",
         "is_future_grant_supported": True,
         "blueprint_cls": "MaterializedViewBlueprint",
+    }
+
+    MCP_SERVER = {
+        "singular": "MCP SERVER",
+        "plural": "MCP SERVERS",
+        "blueprint_cls": "McpServerBlueprint",
     }
 
     NETWORK_POLICY = {
@@ -319,13 +339,6 @@ class ObjectType(Enum):
         "plural": "VIEWS",
         "is_future_grant_supported": True,
         "blueprint_cls": "ViewBlueprint",
-    }
-
-    # Technical object type, used for GRANTs only
-    # There is no blueprint
-    VOLUME = {
-        "singular": "VOLUME",
-        "plural": "VOLUMES",
     }
 
     USER = {

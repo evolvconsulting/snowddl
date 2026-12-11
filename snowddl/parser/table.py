@@ -83,6 +83,9 @@ table_json_schema = {
         "change_tracking": {
             "type": "boolean"
         },
+        "error_logging": {
+            "type": "boolean"
+        },
         "search_optimization": {
             "anyOf": [
                 {
@@ -328,6 +331,7 @@ class TableParser(AbstractParser):
             change_tracking=f.params.get("change_tracking", False),
             search_optimization=self.get_search_optimization(f.params.get("search_optimization", False)),
             grants=f.params.get("grants"),
+            error_logging=f.params.get("error_logging"),
             comment=f.params.get("comment"),
         )
 

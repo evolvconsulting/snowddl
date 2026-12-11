@@ -41,7 +41,15 @@ class SchemaCache:
             if r["kind"] != "STANDARD":
                 continue
 
+            # Skip recovered databases of dropped users
+            if str(r["name"]).startswith("DROPPED_USER$"):
+                # evolv: logged like every other skip below (OIE patch #11), not silent.
+                self.engine.logger.debug(f"Skipped database [{r['name']}]: recovered database of a dropped user")
+                continue
+
             # OIE patch (#11): skip a database whose name is not a valid identifier.
+            # Upstream 0.70.1 now skips DROPPED_USER$ names explicitly, just above. This
+            # stays as the general guard for any other name Ident() cannot parse.
             #
             # Snowflake renames a dropped user's personal database to
             # DROPPED_USER$<login>_<epoch>, and the login is an email address, so the

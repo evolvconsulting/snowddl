@@ -89,6 +89,10 @@ class AbstractRoleResolver(AbstractResolver):
         )
 
         for r in sorted(cur, key=self.sort_existing_grants):
+            # Snowflake bug: incorrect and misleading grant object type for MCP servers
+            if r["granted_on"] == "CORTEX_AGENT_SERVER":
+                r["granted_on"] = "MCP_SERVER"
+
             # Skip grants on unknown object types
             try:
                 object_type = ObjectType[r["granted_on"]]
@@ -134,6 +138,10 @@ class AbstractRoleResolver(AbstractResolver):
         )
 
         for r in sorted(cur, key=self.sort_existing_grants):
+            # Snowflake bug: incorrect and misleading grant object type for MCP servers
+            if r["grant_on"] == "CORTEX_AGENT_SERVER":
+                r["grant_on"] = "MCP_SERVER"
+
             try:
                 object_type = ObjectType[r["grant_on"]]
             except KeyError:
@@ -298,7 +306,7 @@ class AbstractRoleResolver(AbstractResolver):
             # Changing ownership of notebooks and shares is not supported by Snowflake
             # https://docs.snowflake.com/en/user-guide/ui-snowsight/notebooks-limitations
             # https://docs.snowflake.com/en/sql-reference/sql/grant-ownership#usage-notes
-            if grant.on in (ObjectType.NOTEBOOK, ObjectType.SHARE):
+            if grant.on in (ObjectType.NOTEBOOK, ObjectType.SHARE, ObjectType.WORKSPACE):
                 return
 
             self.engine.execute_safe_ddl(
