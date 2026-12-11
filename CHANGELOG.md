@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.67.5-evolv.8.0] — unreleased — Python 3.11–3.15, connector 5.x
+## [0.67.5-evolv.8.0] - 2026-12-11 — Python 3.11–3.15, connector 5.x
 
 - **Python floor raised from 3.9 to 3.11.** 3.9 and 3.10 are end of life (3.10 on 2026-10-01), and
   `snowflake-connector-python` 5.x requires 3.11. Classifiers now list 3.11–3.15.
@@ -14,7 +14,8 @@
 - Ruff settings moved under `[tool.ruff.lint]`; the top-level `ignore` / `per-file-ignores` keys are
   deprecated in current ruff.
 - CI: `fork_tests.yml` runs on Python 3.11 and 3.15 on Linux, plus 3.15 on Windows, because the connector
-  ships a native module per platform and Python version. The upstream workflows move 3.10 → 3.11 and
+  ships a native module per platform and Python version. The Windows job enables git `core.longpaths`
+  first: upstream's `test/_config` holds file names past Windows' 260-character limit. The upstream workflows move 3.10 → 3.11 and
   3.14 → 3.15. All workflows use `actions/checkout@v7` and `actions/setup-python@v7`.
 - **For downstream pins:** a project still on Python 3.9 or 3.10 cannot install this release. That is why
   it is a MAJOR bump under the tag convention: from `evolv.7.1`, the only change is this one.
