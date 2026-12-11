@@ -9,14 +9,16 @@
 ## About this fork
 
 `evolvconsulting/snowddl` is evolv Consulting's fork of upstream SnowDDL. It carries patches on top
-of upstream `0.67.5` and is consumed by pinning a tag, never a branch.
+of upstream `0.76.0` and is consumed by pinning a tag, never a branch.
 
-**Tag scheme.** Releases are tagged `0.67.5-evolv.MAJOR.MINOR`, for example `0.67.5-evolv.7.1`.
-`0.67.5` is the upstream SnowDDL release this fork is based on.
+**Tag scheme.** Releases are tagged `<upstream>-evolv.MAJOR.MINOR`, for example `0.76.0-evolv.9.0`.
+`<upstream>` is the upstream SnowDDL release the fork is based on, and changes only when upstream
+is merged in. MAJOR keeps counting across a prefix change and never restarts, so `evolv.9.0`
+always means one release, whatever its prefix.
 
 - **MAJOR** goes up when a consumer may have to change something to take the release: a raised
   Python floor, a dependency major version, or a behavior change on default settings (such as
-  ADR-005, which changed what `is_sandbox` alone does). MINOR resets to 0.
+  ADR-005, which changed what `is_sandbox` alone does), or an upstream merge. MINOR resets to 0.
 - **MINOR** goes up for everything else: fixes, and features that are off unless you opt in.
 - **Every tag is cut from `main`.** Merge first, then tag. A fix for a consumer pinned on an older
   tag goes into `main` and ships as the next release; it does not get a tag of its own off the old one.

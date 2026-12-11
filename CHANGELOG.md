@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.76.0-evolv.9.0] - 2026-12-11 — upstream SnowDDL 0.67.5 → 0.76.0 merged
+
+- **Merges upstream `0.67.6` through `0.76.0`** (26 commits, 2026-07-24 to 2026-12-07); their entries
+  follow the fork's below. The tag prefix moves to the new base: `0.76.0-evolv.9.0`.
+- **⚠ Every FUNCTION and PROCEDURE is replaced once on the first apply.** Upstream `0.75.0` adds
+  `COPY = (GRANTS)` to their CREATE statements, which changes every short hash. Upstream's own entry
+  says so. Measured offline against OIE's config at target `OIE`: 317 of 633 hashed objects change,
+  all 260 procedures and all 57 functions; the only text difference is the `COPY = (GRANTS)` line.
+  Views and tasks do not change. Dynamic tables compare by text, not hash, so `0.76.0`'s
+  `COPY = (GRANTS)` there forces no replace. Grants survive the replace because of the clause
+  itself. Plan the first apply like any mass REPLACE: suspend task roots that call these procedures.
+- **FUNCTION `depends_on` reconciled.** Upstream `0.68.0` and fork `evolv.7` both added it under the
+  same key with different meanings: upstream names other functions (one SQL UDF calling another);
+  the fork names views. Both now work, mixed freely:
+  - a function whose every dependency, transitively, is another such function stays in
+    `FunctionResolver`, ordered by those edges, as upstream does;
+  - a function that reaches a view, directly or through another function, is deferred to
+    `ViewDependentFunctionResolver`, after views, and ordered there by its function edges;
+  - `FunctionValidator` accepts a view or a function, and refuses any other name.
+  `test_evolv_function_depends_on.py` adds six tests; four fail on the `evolv.8.0` code.
+- **Fork patches kept across the merge:**
+  - patch #11 (unparseable database name skipped, not fatal) stays as the general guard behind
+    upstream `0.70.1`'s explicit `DROPPED_USER$` skip, which now also logs, like every other skip;
+  - patch #10 object `grants` added to upstream's new `MCP_SERVER` parser, as on every other schema
+    object. Upstream calls MCP_SERVER not production-ready and patched its grant naming in `0.74.1`,
+    so test object grants on it before relying on them.
+- MAJOR because of the mass replace and the upstream merge. Python and dependency floors stay at
+  `evolv.8.0`'s, which are ahead of upstream's (`>=3.9`, connector `~=4.0`).
+
 ## [0.67.5-evolv.8.0] - 2026-12-11 — Python 3.11–3.15, connector 5.x
 
 - **Python floor raised from 3.9 to 3.11.** 3.9 and 3.10 are end of life (3.10 on 2026-10-01), and
@@ -220,7 +249,73 @@
 - **Labelled by name, never by number.** Patch `#9` was applied twice by two different changes and
   the second silently reverted the first for about four weeks.
 
-## [0.67.5] - 206-07-07
+
+## [0.76.0] - 2026-12-07
+
+- Added `COPY = (GRANTS)` for `DYNAMIC_TABLE`.
+- Added `INITIALIZATION_WAREHOUSE` parameter for `DYNAMIC_TABLE`.
+
+## [0.75.0] - 2026-12-02
+
+- Added `COPY = (GRANTS)` for `FUNCTION` and `PROCEDURE` create or replace statements. All functions and procedures will be re-created after update due to short hash mismatch.
+
+## [0.74.2] - 2026-11-25
+
+- Added `CORTEX_AGENT` object type for grants.
+
+## [0.74.1] - 2026-11-12
+
+- Added workaround for Snowflake bug related to incorrect object type naming in `MCP_SERVER` grants.
+
+## [0.74.0] - 2026-11-12
+
+- Introduced initial version of `MCP_SERVER` object type implementation. Likely not ready for production yet, use with care.
+
+## [0.73.0] - 2026-11-11
+
+- Removed automatic `CREATE OR REPLACE` for existing secrets with types `SYMMETRIC_KEY` and `WORKLOAD_IDENTITY_FEDERATION` when running SnowDDL with CLI option `--refresh-secrets` (thanks to @jbylina).
+- Fixed `relationship_identifier` in `SEMANTIC_VIEW` being defined as `str` instead of `Ident` (thanks to @nigel-gott).
+
+## [0.72.0] - 2026-11-06
+
+- Added `ICEBERG_VERSION_DEFAULT` property for `DATABASE` and `SCHEMA`.
+
+## [0.71.0] - 2026-10-30
+
+- Added `ERROR_LOGGING` property for `TABLE` (thanks to @shogo-soracom).
+
+## [0.70.1] - 2026-10-24
+
+- Added explicit skip for recovered databases of deleted users (starting with `DROPPED_USER$`).
+
+## [0.70.0] - 2026-10-17
+
+- Added policy reference support for `MATERIALIZED_VIEW` object type.
+
+## [0.69.1] - 2026-10-07
+
+- Prevented transfer of OWNERSHIP for `WORKSPACE` objects.
+
+## [0.69.0] - 2026-09-29
+
+- Added `max_query_performance_level` and `query_throughput_multiplier` for `WAREHOUSE`, to configure Adaptive warehouses (`type: ADAPTIVE`). `size` is now optional for this warehouse type, since `WAREHOUSE_SIZE` is not a valid property for it (thanks to @JefStat).
+- Moved `WAREHOUSE` parameter validation (`size` required, `max_query_performance_level` / `query_throughput_multiplier` only valid for `ADAPTIVE`) from the YAML parser to `WarehouseValidator`, so it also catches blueprints built programmatically (thanks to @JefStat).
+- Fixed tests for `AUTHENTICATION_POLICY` changing `MFA_ENROLLMENT` metadata.
+- Fixed incorrect re-application of grants for `EXTERNAL_VOLUME`.
+
+## [0.68.0] - 2026-09-02
+
+- Added `depends_on` for `FUNCTION` to guarantee correct creation order (thanks to @JefStat).
+
+## [0.67.7] - 2026-08-22
+
+- Fixed `GRANT ... ON HYBRID TABLE` statements failing with `Unsupported feature 'UNKNOWN'`.
+
+## [0.67.6] - 2026-07-24
+
+- Fixed detection of NUMBER data type changes which involve precision only and can be processed with ALTER TABLE instead of REPLACE TABLE (thanks to @TB99930).
+
+## [0.67.5] - 2026-07-07
 
 - Added workaround for Snowflake-managed `SNOWSERVICE-*` integrations (auto-created for Snowpark Container Services / Cortex features) appearing as "does not conform to SnowDDL standards" warnings in `SHOW GRANTS` output.
 - Prevented reset of user parameters starting with `CORTEX_CODE_`. These parameters do not behave normally and require `ACCOUNTADMIN` to change.

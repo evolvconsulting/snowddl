@@ -165,6 +165,7 @@ class DatabaseBlueprint(AbstractBlueprint):
     external_volume: Optional[Ident] = None
     catalog: Optional[Ident] = None
     catalog_sync: Optional[Ident] = None
+    iceberg_version_default: Optional[int] = None
     log_level: Optional[str] = None
     log_event_level: Optional[str] = None
     metric_level: Optional[str] = None
@@ -193,6 +194,7 @@ class DynamicTableBlueprint(SchemaObjectBlueprint, DependsOnMixin):
     scheduler: str = "ENABLE"
     target_lag: Optional[str] = None
     warehouse: AccountObjectIdent
+    initialization_warehouse: Optional[AccountObjectIdent] = None
     refresh_mode: Optional[str] = None
     initialize: Optional[str] = None
     cluster_by: Optional[List[str]] = None
@@ -315,6 +317,10 @@ class MaskingPolicyBlueprint(SchemaObjectBlueprint):
     references: List[MaskingPolicyReference] = []
 
 
+class McpServerBlueprint(SchemaObjectBlueprint):
+    specification: Dict
+
+
 class NetworkPolicyBlueprint(AbstractBlueprint):
     full_name: AccountObjectIdent
     allowed_network_rule_list: List[SchemaObjectIdent] = []
@@ -403,6 +409,7 @@ class SchemaBlueprint(AbstractBlueprint):
     external_volume: Optional[Ident] = None
     catalog: Optional[Ident] = None
     catalog_sync: Optional[Ident] = None
+    iceberg_version_default: Optional[int] = None
     log_level: Optional[str] = None
     log_event_level: Optional[str] = None
     metric_level: Optional[str] = None
@@ -479,6 +486,7 @@ class TableBlueprint(SchemaObjectBlueprint):
     retention_time: Optional[int] = None
     change_tracking: bool = False
     search_optimization: Union[bool, List[SearchOptimizationItem]] = False
+    error_logging: Optional[bool] = None
 
 
 class TagBlueprint(SchemaObjectBlueprint):
@@ -552,7 +560,7 @@ class ViewBlueprint(SchemaObjectBlueprint, DependsOnMixin):
 class WarehouseBlueprint(AbstractBlueprint):
     full_name: AccountObjectIdent
     type: str
-    size: str
+    size: Optional[str] = None
     generation: Optional[str] = None
     auto_suspend: int = 60
     min_cluster_count: int = 1
@@ -561,6 +569,8 @@ class WarehouseBlueprint(AbstractBlueprint):
     resource_monitor: Optional[Union[Ident, AccountObjectIdent]] = None
     enable_query_acceleration: bool = False
     query_acceleration_max_scale_factor: int = 8
+    max_query_performance_level: Optional[str] = None
+    query_throughput_multiplier: Optional[int] = None
     warehouse_params: Dict[str, Union[bool, float, int, str]] = {}
     resource_constraint: Optional[str] = None
 

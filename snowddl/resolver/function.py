@@ -1,4 +1,4 @@
-from snowddl.blueprint import FunctionBlueprint
+from snowddl.blueprint import FunctionBlueprint, ViewBlueprint
 from snowddl.resolver.abc_schema_object_resolver import AbstractSchemaObjectResolver, ResolveResult, ObjectType
 from snowddl.resolver._utils import dtypes_from_arguments
 
@@ -42,12 +42,54 @@ class FunctionResolver(AbstractSchemaObjectResolver):
         return self.config.get_blueprints_by_type(FunctionBlueprint)
 
     def _split_blueprints_into_batches(self):
-        # evolv patch: a function that declares depends_on reads a view, and views do not
-        # exist yet at this point in the sequence. Leave it to ViewDependentFunctionResolver,
-        # which runs after ViewResolver. It stays in self.blueprints, so _resolve_drop still
-        # sees it as declared and never drops it. Every other function is one batch, exactly
-        # as before FunctionBlueprint gained DependsOnMixin.
-        return [[full_name for full_name, bp in self.blueprints.items() if not bp.depends_on]]
+        # evolv patch: depends_on may name views (evolv.7) or other functions (upstream 0.68).
+        # Only functions whose every dependency, transitively, is another function resolved
+        # here are batched in this pass, ordered among themselves. A function that reaches a
+        # view -- or a name that is not a function at all -- waits for
+        # ViewDependentFunctionResolver, which runs after ViewResolver. It stays in
+        # self.blueprints, so _resolve_drop still sees it as declared and never drops it.
+        early = self._early_function_names()
+
+        return self._batches_by_depends_on([n for n in self.blueprints if n in early], satisfied=set())
+
+    def _early_function_names(self):
+        functions = self.config.get_blueprints_by_type(FunctionBlueprint)
+        early = set(functions)
+        changed = True
+
+        # Greatest fixed point: drop any function with a dependency outside the early set,
+        # until nothing changes. A cycle among functions stays early and is broken by the
+        # base splitter's last-batch fallback, as upstream does.
+        while changed:
+            changed = False
+
+            for full_name in list(early):
+                if any(str(d) not in early for d in functions[full_name].depends_on):
+                    early.discard(full_name)
+                    changed = True
+
+        return early
+
+    def _batches_by_depends_on(self, full_names, satisfied):
+        # Same allocation as AbstractResolver._split_blueprints_into_batches, over a subset,
+        # with names resolved by an earlier pass counted as already allocated.
+        remaining = {n: self.blueprints[n] for n in full_names}
+        allocated = set(satisfied)
+        batches = []
+
+        while remaining:
+            batch = [n for n, bp in remaining.items() if all(str(d) in allocated for d in bp.depends_on)]
+
+            if not batch:
+                batch = list(remaining)
+
+            for n in batch:
+                del remaining[n]
+
+            batches.append(batch)
+            allocated.update(batch)
+
+        return batches
 
     def create_object(self, bp: FunctionBlueprint):
         query = self._build_create_function(bp)
@@ -233,6 +275,8 @@ class FunctionResolver(AbstractSchemaObjectResolver):
                 },
             )
 
+        query.append_nl("COPY = (GRANTS)")
+
         if bp.body:
             query.append_nl(
                 "AS {body}",
@@ -245,7 +289,8 @@ class FunctionResolver(AbstractSchemaObjectResolver):
 
 
 class ViewDependentFunctionResolver(FunctionResolver):
-    """evolv patch: the functions that declare depends_on, resolved after ViewResolver.
+    """evolv patch: the functions that depend on a view, directly or through another
+    function, resolved after ViewResolver.
 
     A SQL UDF resolves the objects its body names at CREATE time, so a function over a
     view fails with 2003 42S02 until the view exists. FunctionResolver has to run before
@@ -254,22 +299,27 @@ class ViewDependentFunctionResolver(FunctionResolver):
 
     FunctionResolver keeps ownership of drops: it holds every function blueprint, so a
     deferred function is never a drop candidate there, and this pass drops nothing. With
-    no function declaring depends_on, this pass is skipped before it reads Snowflake, and
+    no function reaching a view, this pass is skipped before it reads Snowflake, and
     an apply runs exactly the statements it ran before.
     """
 
     skip_on_empty_blueprints = True
 
     def get_blueprints(self):
+        early = self._early_function_names()
+
         return {
             full_name: bp
             for full_name, bp in self.config.get_blueprints_by_type(FunctionBlueprint).items()
-            if bp.depends_on
+            if full_name not in early
         }
 
     def _resolve_drop(self):
         pass
 
     def _split_blueprints_into_batches(self):
-        # Every view is already resolved, so nothing here waits on anything: one batch.
-        return [list(self.blueprints)]
+        # Every view and every early function is already resolved. What is left to order is
+        # one deferred function calling another, so batch on those edges alone.
+        satisfied = set(self.config.get_blueprints_by_type(ViewBlueprint)) | self._early_function_names()
+
+        return self._batches_by_depends_on(list(self.blueprints), satisfied=satisfied)
