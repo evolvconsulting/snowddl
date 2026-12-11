@@ -39,6 +39,10 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      # Upstream's test/_config holds file names past Windows' 260-character limit.
+      - name: Enable longpaths
+        run: git config --global core.longpaths true
+
       - name: Checkout repo
         uses: actions/checkout@v7
 
