@@ -47,6 +47,7 @@ from .schema_owner_role import SchemaOwnerRoleResolver
 from .schema_read_role import SchemaReadRoleResolver
 from .schema_write_role import SchemaWriteRoleResolver
 from .secret import SecretResolver
+from .property_graph import PropertyGraphResolver
 from .semantic_view import SemanticViewResolver
 from .stage import StageResolver
 from .stage_file import StageFileResolver
@@ -111,6 +112,9 @@ default_resolve_sequence = [
     # once every view exists. Skipped outright when no function declares depends_on.
     ViewDependentFunctionResolver,
     SemanticViewResolver,
+    # evolv patch (OIE-2789): a property graph is defined over tables and views, so it
+    # runs after both.
+    PropertyGraphResolver,
     CortexSearchServiceResolver,
     PipeResolver,
     StreamResolver,
@@ -203,6 +207,9 @@ singledb_resolve_sequence = [
     # once every view exists. Skipped outright when no function declares depends_on.
     ViewDependentFunctionResolver,
     SemanticViewResolver,
+    # evolv patch (OIE-2789): a property graph is defined over tables and views, so it
+    # runs after both.
+    PropertyGraphResolver,
     CortexSearchServiceResolver,
     PipeResolver,
     StreamResolver,

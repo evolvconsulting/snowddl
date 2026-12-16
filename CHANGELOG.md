@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.76.0-evolv.9.1] - 2026-12-16 — PROPERTY GRAPH object type
+
+- **New object type `PROPERTY GRAPH`** (Snowflake Graph, private preview), for OIE-2789. Config path
+  `<database>/<schema>/property_graph/<name>.yaml`; vertex and edge tables over tables, views or
+  subqueries, with `key`, `label`/`default_label`, `properties`/`no_properties`, and edge
+  `source`/`destination` key references. `grants:` works as on every other schema object.
+- Snowflake has no ALTER, COMMENT ON, COPY GRANTS or INFORMATION_SCHEMA view for graphs, and GET_DDL
+  normalises the text. The resolver stores a hash of its CREATE text in COMMENT and replaces on any
+  change, including a comment-only change; grants are reapplied in the same apply. Probed on the oie
+  account 2026-12-16: `SHOW PROPERTY GRAPHS` round-trips COMMENT exactly; `SHOW OBJECTS` does not
+  list graphs.
+- Runs after views in both resolve sequences. Skipped when no graph is declared.
+- FUTURE grants are not enabled for the type (untested on Snowflake).
+- MINOR: opt-in, no change for configs without a `property_graph/` directory.
+  `test_evolv_property_graph.py` adds 26 tests.
+
 ## [0.76.0-evolv.9.0] - 2026-12-11 — upstream SnowDDL 0.67.5 → 0.76.0 merged
 
 - **Merges upstream `0.67.6` through `0.76.0`** (26 commits, 2026-07-24 to 2026-12-07); their entries
