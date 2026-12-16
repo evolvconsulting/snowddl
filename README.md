@@ -68,6 +68,39 @@ configs are unaffected.
 is_unmanaged: true
 ```
 
+### `PROPERTY GRAPH` (fork-only)
+
+Snowflake Graph is in private preview. A property graph stores only a definition over tables, views
+or subqueries. Declare one at `<database>/<schema>/property_graph/<name>.yaml`:
+
+```yaml
+vertex_tables:
+  - table_name: mart.v_graph_entity   # or `sql: SELECT ...` plus a required `alias`
+    alias: entity
+    key: [entity_id]
+    label: entity                      # or `default_label: true`
+    properties: [entity_id, "upper(name) AS name_uc"]   # verbatim; or `no_properties: true`
+edge_tables:
+  - table_name: mart.v_graph_relation
+    alias: rel
+    key: [relation_id]
+    source:      {key: [src_id], references: entity, columns: [entity_id]}
+    destination: {key: [dst_id], references: entity, columns: [entity_id]}
+    label: related_to
+grants:
+  SELECT: [OIE_READER]
+comment: Entity graph
+```
+
+- There is no `ALTER PROPERTY GRAPH`, so any change to the definition or the comment is a
+  `CREATE OR REPLACE`. The CREATE text's hash is stored at the end of `COMMENT`, as for semantic views.
+- A replace drops grants. `grants:` is reconciled right after, in the same apply.
+- The resolver runs after views. It is skipped when no graph is declared, because
+  `SHOW PROPERTY GRAPHS` fails on accounts without the preview.
+- FUTURE grants on graphs are untested, so schema permission models do not cover them.
+- A base-column change can break a graph without changing its CREATE text. The hash cannot see
+  that; recreate the graph by hand.
+
 ---
 
 SnowDDL is a [declarative-style](https://www.snowflake.com/blog/embracing-agile-software-delivery-and-devops-with-snowflake/) tool for object management automation in [Snowflake](http://snowflake.com).

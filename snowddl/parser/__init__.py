@@ -33,6 +33,7 @@ from .pipe import PipeParser
 from .placeholder import PlaceholderParser
 from .procedure import ProcedureParser
 from .projection_policy import ProjectionPolicyParser
+from .property_graph import PropertyGraphParser
 from .resource_monitor import ResourceMonitorParser
 from .row_access_policy import RowAccessPolicyParser
 from .schema import SchemaParser
@@ -85,6 +86,7 @@ default_parse_sequence = [
     MaterializedViewParser,
     ViewParser,
     SemanticViewParser,
+    PropertyGraphParser,
     CortexSearchServiceParser,
     PipeParser,
     StreamParser,
@@ -128,6 +130,7 @@ singledb_parse_sequence = [
     MaterializedViewParser,
     ViewParser,
     SemanticViewParser,
+    PropertyGraphParser,
     CortexSearchServiceParser,
     PipeParser,
     StreamParser,

@@ -35,6 +35,7 @@ from .blueprint import (
     PrimaryKeyBlueprint,
     ProcedureBlueprint,
     ProjectionPolicyBlueprint,
+    PropertyGraphBlueprint,
     ResourceMonitorBlueprint,
     RowAccessPolicyBlueprint,
     SchemaBlueprint,
@@ -112,5 +113,6 @@ from .reference import (
     RowAccessPolicyReference,
     TagReference,
 )
+from .property_graph import PropertyGraphElement, PropertyGraphKeyReference
 from .semantic_view import SemanticViewExpression, SemanticViewRelationship, SemanticViewTable
 from .stage import StageWithPath, StageUploadFile

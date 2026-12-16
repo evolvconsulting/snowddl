@@ -241,6 +241,14 @@ class ObjectType(Enum):
         "blueprint_cls": "ProjectionPolicyBlueprint",
     }
 
+    # evolv patch (OIE-2789). FUTURE grants on property graphs are untested, so they
+    # stay off and schema permission models do not reach graphs.
+    PROPERTY_GRAPH = {
+        "singular": "PROPERTY GRAPH",
+        "plural": "PROPERTY GRAPHS",
+        "blueprint_cls": "PropertyGraphBlueprint",
+    }
+
     RESOURCE_MONITOR = {
         "singular": "RESOURCE MONITOR",
         "plural": "RESOURCE MONITORS",

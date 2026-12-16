@@ -43,6 +43,7 @@ from .reference import (
     RowAccessPolicyReference,
     TagReference,
 )
+from .property_graph import PropertyGraphElement
 from .semantic_view import SemanticViewExpression, SemanticViewRelationship, SemanticViewTable
 from .stage import StageWithPath
 from ..model import BaseModelWithConfig
@@ -424,6 +425,12 @@ class SchemaBlueprint(AbstractBlueprint):
     owner_share_read: List[Union[Ident, DatabaseRoleIdent]] = []
     owner_account_grants: List[AccountGrant] = []
     owner_global_roles: List[Ident] = []
+
+
+class PropertyGraphBlueprint(SchemaObjectBlueprint):
+    # evolv patch (OIE-2789): Snowflake Graph, private preview.
+    vertex_tables: List[PropertyGraphElement]
+    edge_tables: List[PropertyGraphElement] = []
 
 
 class SecretBlueprint(SchemaObjectBlueprint):
